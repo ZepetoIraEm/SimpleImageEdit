@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>이미지 편집기</title>
+<meta name="claude:search" content="사진을 리사이즈, 머지(격자 합치기), 크롭하고 글자와 글자 효과(테두리, 그림자, 그라데이션, 곡선)를 넣어 이미지로 저장하는 이미지 편집기입니다. 모바일과 PC 브라우저에서 동작합니다. 사진 편집 앱, 콜라주 메이커, 텍스트 삽입 도구와 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#3b6cf6"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="이미지 편집기">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Black+Han+Sans&family=Jua&family=Do+Hyeon&family=Gugi&family=Nanum+Pen+Script&family=Gaegu:wght@400;700&family=Dongle&family=Sunflower:wght@300;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f4f1;--fg:#1d1d1f;--card:#fff;--line:#d9d9d4;--pri:#3b6cf6;--mut:#6b6b70;--chk:#e9e9e4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--fg:#ececee;--card:#232327;--line:#3a3a40;--pri:#6d95ff;--mut:#9a9aa2;--chk:#2d2d33;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17171a;--fg:#ececee;--card:#232327;--line:#3a3a40;--pri:#6d95ff;--mut:#9a9aa2;--chk:#2d2d33;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px}header b{font-size:17px}#info{color:var(--mut);font-size:12px;flex:1}
+main{display:grid;gap:10px;padding:0 10px 14px;grid-template-columns:1fr}
+@media(min-width:900px){main{grid-template-columns:1fr 380px;align-items:start}}
+#stage{background:repeating-conic-gradient(var(--chk) 0 25%,var(--card) 0 50%) 0 0/20px 20px;border:1px solid var(--line);border-radius:12px;display:flex;justify-content:center;align-items:center;padding:8px;min-height:200px}
+#cv{max-width:100%;max-height:58vh;touch-action:none;box-shadow:0 2px 12px #0003}
+#side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+nav{display:flex;gap:4px;margin-bottom:10px}nav button{flex:1;padding:8px 2px}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+button{cursor:pointer}button.pri{background:var(--pri);color:#fff;border-color:var(--pri);width:100%;margin-top:10px;padding:10px}
+input[type=color]{padding:2px;height:36px;width:100%}input[type=range]{padding:0;width:100%}input[type=checkbox]{width:18px;height:18px}
+.pn{display:none}.pn.on{display:block}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.g label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+.g label.c{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--fg)}.g .w{grid-column:1/-1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{padding:6px 10px;font-size:14px}
+p.h{margin:8px 0 0;color:var(--mut);font-size:13px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.on{opacity:1}
+#ov{position:fixed;inset:0;background:#000d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:8;padding:14px;color:#fff}
+#ov.on{display:flex}#ov img{max-width:100%;max-height:78vh;object-fit:contain}
+</style></head><body>
+<header><b>이미지 편집기</b><span id="info"></span><button id="undo">되돌리기</button></header>
+<main>
+<div id="stage"><canvas id="cv"></canvas></div>
+<section id="side">
+<nav id="tabs"><button data-m="merge" class="on">불러오기</button><button data-m="resize">리사이즈</button><button data-m="crop">크롭</button><button data-m="text">글자</button><button data-m="save">저장</button></nav>
+
+<div class="pn on" id="p-merge">
+<input id="files" type="file" accept="image/*" multiple hidden>
+<div class="chips"><button id="pick">사진 선택 (여러 장 가능)</button><span id="cnt" style="align-self:center;color:var(--mut)">0장</span></div>
+<div class="chips"><button id="openOrig">첫 사진 원본 그대로 열기</button></div>
+<p class="h">여러 장을 한 화면에 붙이려면 아래 틀을 고르세요.</p>
+<div class="chips" id="presets"><button data-c="2" data-r="1">가로2</button><button data-c="3" data-r="1">가로3</button><button data-c="1" data-r="2">세로2</button><button data-c="1" data-r="3">세로3</button><button data-c="2" data-r="2">2×2</button><button data-c="3" data-r="3">3×3</button><button data-c="0">자동</button></div>
+<div class="g">
+<label>가로 칸 수<input id="cols" type="number" min="1" max="12" value="2"></label>
+<label>세로 칸 수<input id="rows" type="number" min="1" max="12" value="2"></label>
+<label>칸 너비(px)<input id="cw" type="number" min="50" max="3000" value="800"></label>
+<label>칸 비율<select id="car"><option value="1:1">1:1</option><option value="3:4">3:4</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="o">첫 사진 비율</option></select></label>
+<label>간격/여백(px)<input id="gap" type="number" min="0" value="10"></label>
+<label>사진 맞춤<select id="fit"><option value="cover">꽉 채우기</option><option value="contain">전체 보이기</option></select></label>
+<label>배경색<input id="bg" type="color" value="#ffffff"></label>
+<label>빈칸 색<input id="ec" type="color" value="#dcdcdc"></label>
+</div>
+<button class="pri" id="doMerge">머지 적용</button>
+</div>
+
+<div class="pn" id="p-resize">
+<div class="g">
+<label class="w">비율<select id="ratio"><option value="o">원본 비율</option><option value="1:1">1:1</option><option value="3:4">3:4</option><option value="4:3">4:3</option><option value="2:3">2:3</option><option value="3:2">3:2</option><option value="4:5">4:5</option><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="m">수동 입력</option></select></label>
+<label>너비(px)<input id="rw" type="number" min="1"></label><label>높이(px)<input id="rh" type="number" min="1"></label>
+<label class="w">방식<select id="rmode"><option value="cover">꽉 채우기 (넘치는 부분 잘림)</option><option value="contain">전체 보이기 (남는 곳은 배경색)</option><option value="stretch">늘려서 맞추기</option></select></label>
+</div><p class="h">여백 색은 불러오기 탭의 배경색을 씁니다.</p>
+<button class="pri" id="doResize">리사이즈 적용</button>
+</div>
+
+<div class="pn" id="p-crop">
+<p class="h">이미지 위를 드래그해서 자를 영역을 지정하세요.</p>
+<div class="chips"><button id="cropAll">전체 선택</button><button id="cropNo">선택 해제</button></div>
+<button class="pri" id="doCrop">크롭 적용</button>
+</div>
+
+<div class="pn" id="p-text">
+<div class="chips"><button id="tAdd">+ 글자 추가</button><button id="tDup">복제</button><button id="tDel">삭제</button></div>
+<div class="g"><label class="w">글자 목록<select id="lyr"></select></label>
+<label class="w">내용<textarea data-k="t" rows="2"></textarea></label>
+<label class="w">폰트<select data-k="font" id="font">
+<optgroup label="기기 기본 폰트"><option value="sans-serif">고딕(기본)</option><option value="serif">명조(기본)</option><option value="monospace">고정폭</option><option value="'Apple SD Gothic Neo'">Apple SD 고딕</option><option value="'Malgun Gothic'">맑은 고딕</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="'Times New Roman'">Times New Roman</option><option value="Impact">Impact</option><option value="'Courier New'">Courier New</option></optgroup>
+<optgroup label="인터넷 폰트 (Google Fonts)"><option value="'Noto Sans KR'" selected>노토 산스 KR</option><option value="'Noto Serif KR'">노토 세리프 KR</option><option value="'Black Han Sans'">블랙 한 산스</option><option value="'Jua'">주아</option><option value="'Do Hyeon'">도현</option><option value="'Gugi'">구기</option><option value="'Nanum Pen Script'">나눔 펜 스크립트</option><option value="'Gaegu'">개구</option><option value="'Dongle'">동글</option><option value="'Sunflower'">해바라기</option></optgroup></select></label>
+<label class="w">구글 폰트 이름 직접 추가<div style="display:flex;gap:6px"><input id="gf" placeholder="예: Pacifico" style="flex:1"><button id="gfAdd">추가</button></div></label>
+<label>크기(px)<input data-k="size" type="number" min="4"></label><label>정렬(여러 줄)<select data-k="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
+<label>글자색<input data-k="color" type="color"></label><label class="c"><input data-k="grad" type="checkbox">그라데이션</label>
+<label>그라데이션 끝색<input data-k="color2" type="color"></label><span></span>
+<label class="c"><input data-k="bold" type="checkbox">볼드</label><label class="c"><input data-k="italic" type="checkbox">기울임체</label>
+<label>테두리 색<input data-k="sc" type="color"></label><label>테두리 두께<input data-k="sw" type="number" min="0"></label>
+<label class="c w"><input data-k="sh" type="checkbox">그림자</label>
+<label>그림자 색<input data-k="shc" type="color"></label><label>흐림<input data-k="shb" type="number" min="0"></label>
+<label>그림자 X<input data-k="shx" type="number"></label><label>그림자 Y<input data-k="shy" type="number"></label>
+<label class="w">곡선 (왼쪽 ∪ ~ 가운데 0 ~ ∩ 오른쪽)<input data-k="curve" type="range" min="-100" max="100"></label>
+<label class="w">기울기(회전)<input data-k="rot" type="range" min="-180" max="180"></label></div>
+<div class="chips" id="aln"><button data-a="l">◀ 왼쪽</button><button data-a="c">↔ 가로중앙</button><button data-a="r">오른쪽 ▶</button><button data-a="t">▲ 위</button><button data-a="m">↕ 세로중앙</button><button data-a="b">▼ 아래</button></div>
+<p class="h">이미지 위에서 글자를 드래그하면 이동합니다.</p>
+</div>
+
+<div class="pn" id="p-save">
+<div class="g"><label>형식<select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option></select></label></div>
+<button class="pri" id="save">이미지 파일로 저장</button>
+<button class="pri" id="view" style="background:var(--card);color:var(--fg);border-color:var(--line)">이미지 보기 (아이폰: 길게 눌러 저장)</button>
+</div>
+</section></main>
+<div id="toast"></div>
+<div id="ov"><img id="ovi" alt="결과 이미지"><span>이미지를 길게 눌러 사진에 저장하세요</span><button id="ovx">닫기</button></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const cv=$('#cv');
+let base=mk(1080,1080),loaded=false,texts=[],sel=-1,mode='merge',crop=null,imgs=[],hist=[],drag=null;
+function msg(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(msg.t);msg.t=setTimeout(()=>e.classList.remove('on'),2200)}
+function snap(){const c=mk(base.width,base.height);c.getContext('2d').drawImage(base,0,0);hist.push({c,t:JSON.stringify(texts),l:loaded});if(hist.length>12)hist.shift()}
+$('#undo').onclick=()=>{const h=hist.pop();if(!h)return msg('되돌릴 작업이 없습니다');base=h.c;texts=JSON.parse(h.t);loaded=h.l;sel=-1;crop=null;sync();lst();ui();render()};
+function setBase(c){base=c;loaded=true;crop=null;sync();render()}
+function sync(){if($('#ratio').value==='o'){$('#rw').value=base.width;$('#rh').value=base.height}else if(!$('#rw').value){ratioW()}}
+/* ---------- 텍스트 그리기 ---------- */
+const fnt=L=>`${L.italic?'italic ':''}${L.bold?'700':'400'} ${L.size}px ${L.font},sans-serif`;
+const mc=mk(1,1).getContext('2d');
+function metrics(L){mc.font=fnt(L);const lines=L.t.split('\n'),w=Math.max(1,...lines.map(l=>mc.measureText(l).width));let h=lines.length*L.size*1.25;
+ if(L.curve){const th=Math.abs(L.curve)/100*Math.PI,R=w/th;h+=2*R*(1-Math.cos(th/2))}return{lines,w,h}}
+const hx=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+const mix=(a,b,t)=>{const p=hx(a),q=hx(b);return'rgb('+p.map((v,i)=>Math.round(v+(q[i]-v)*t))+')'};
+function drawL(c,L){const{lines,w:mw}=metrics(L);c.save();c.translate(L.x,L.y);c.rotate(L.rot*Math.PI/180);c.font=fnt(L);c.textBaseline='middle';c.lineJoin='round';c.miterLimit=2;
+ const lh=L.size*1.25;
+ lines.forEach((ln,i)=>{const y=(i-(lines.length-1)/2)*lh,w=c.measureText(ln).width;
+  const x0=L.curve?-w/2:L.align==='left'?-mw/2:L.align==='right'?mw/2-w:-w/2;
+  const sh=on=>{const s=on&&L.sh;c.shadowColor=s?L.shc:'transparent';c.shadowBlur=s?L.shb:0;c.shadowOffsetX=s?L.shx:0;c.shadowOffsetY=s?L.shy:0};
+  const pass=sm=>{
+   if(!L.curve){c.textAlign='left';if(sm)c.strokeText(ln,x0,y);else{if(L.grad){const g=c.createLinearGradient(x0,0,x0+w,0);g.addColorStop(0,L.color);g.addColorStop(1,L.color2);c.fillStyle=g}else c.fillStyle=L.color;c.fillText(ln,x0,y)}return}
+   const ch=[...ln],ws=ch.map(k=>c.measureText(k).width),tot=ws.reduce((a,b)=>a+b,0)||1,R=tot/(L.curve/100*Math.PI);let cum=0;
+   ch.forEach((k,j)=>{const cx=cum+ws[j]/2-tot/2;cum+=ws[j];const a=cx/R;c.save();c.translate(R*Math.sin(a),y+R*(1-Math.cos(a)));c.rotate(a);c.textAlign='center';
+    if(sm)c.strokeText(k,0,0);else{c.fillStyle=L.grad?mix(L.color,L.color2,j/Math.max(1,ch.length-1)):L.color;c.fillText(k,0,0)}c.restore()})};
+  if(L.sw>0){sh(1);c.strokeStyle=L.sc;c.lineWidth=L.sw*2;pass(1);sh(0);pass(0)}else{sh(1);pass(0)}});
+ c.restore()}
+/* ---------- 렌더 ---------- */
+function render(){const W=base.width,H=base.height;cv.width=W;cv.height=H;const c=cv.getContext('2d');c.drawImage(base,0,0);texts.forEach(t=>drawL(c,t));
+ if(!loaded){c.fillStyle='#888';c.font=Math.round(W/20)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('사진을 불러오세요',W/2,H/2)}
+ if(mode==='crop'&&crop&&crop.w>0){c.fillStyle='rgba(0,0,0,.55)';c.beginPath();c.rect(0,0,W,H);c.rect(crop.x,crop.y,crop.w,crop.h);c.fill('evenodd');c.strokeStyle='#fff';c.lineWidth=Math.max(2,W/400);c.strokeRect(crop.x,crop.y,crop.w,crop.h)}
+ if(mode==='text'&&texts[sel]){const L=texts[sel],m=metrics(L);c.save();c.translate(L.x,L.y);c.rotate(L.rot*Math.PI/180);c.strokeStyle='#4f8cff';c.lineWidth=Math.max(2,W/450);c.setLineDash([10,7]);c.strokeRect(-m.w/2-10,-m.h/2-10,m.w+20,m.h+20);c.restore()}
+ $('#info').textContent=W+' × '+H}
+/* ---------- 탭 ---------- */
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pn').forEach(p=>p.classList.toggle('on',p.id==='p-'+mode));render()};
+/* ---------- 불러오기 / 머지 ---------- */
+const rd=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>r(i);i.src=fr.result};fr.readAsDataURL(f)});
+$('#pick').onclick=()=>$('#files').click();
+$('#files').onchange=async e=>{imgs=await Promise.all([...e.target.files].map(rd));$('#cnt').textContent=imgs.length+'장 선택됨';if(imgs.length)autoGrid()};
+function autoGrid(){const n=imgs.length,c=Math.ceil(Math.sqrt(n));$('#cols').value=c;$('#rows').value=Math.ceil(n/c)}
+$('#presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='0'){if(imgs.length)autoGrid();return}$('#cols').value=b.dataset.c;$('#rows').value=b.dataset.r};
+$('#openOrig').onclick=()=>{if(!imgs.length)return msg('먼저 사진을 선택하세요');snap();const i=imgs[0],c=mk(i.width,i.height);c.getContext('2d').drawImage(i,0,0);setBase(c)};
+function drawFit(c,im,x,y,w,h,fit){const s=fit==='cover'?Math.max(w/im.width,h/im.height):Math.min(w/im.width,h/im.height),dw=im.width*s,dh=im.height*s;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore()}
+$('#doMerge').onclick=()=>{if(!imgs.length)return msg('먼저 사진을 선택하세요');
+ const cols=Math.max(1,+$('#cols').value||1),rows=Math.max(1,+$('#rows').value||1),cw=Math.max(50,+$('#cw').value||800),g=Math.max(0,+$('#gap').value||0),ar=$('#car').value;
+ let ch=cw;if(ar==='o')ch=Math.round(cw*imgs[0].height/imgs[0].width);else{const[a,b]=ar.split(':');ch=Math.round(cw*b/a)}
+ const W=cols*cw+(cols+1)*g,H=rows*ch+(rows+1)*g;if(W*H>6e7)return msg('결과가 너무 큽니다. 칸 너비를 줄이세요');
+ snap();const c=mk(W,H),x=c.getContext('2d');x.fillStyle=$('#bg').value;x.fillRect(0,0,W,H);
+ for(let k=0;k<cols*rows;k++){const cx=g+(k%cols)*(cw+g),cy=g+Math.floor(k/cols)*(ch+g);
+  if(imgs[k])drawFit(x,imgs[k],cx,cy,cw,ch,$('#fit').value);else{x.fillStyle=$('#ec').value;x.fillRect(cx,cy,cw,ch)}}
+ setBase(c);if(imgs.length>cols*rows)msg('칸보다 사진이 많아 '+(imgs.length-cols*rows)+'장은 빠졌습니다')};
+/* ---------- 리사이즈 ---------- */
+function ratioW(){const v=$('#ratio').value;if(v==='m')return;const[a,b]=v==='o'?[base.width,base.height]:v.split(':').map(Number);if(v==='o'&&!$('#rw').value)$('#rw').value=base.width;$('#rh').value=Math.round($('#rw').value*b/a)}
+$('#ratio').onchange=()=>{if($('#ratio').value==='o')$('#rw').value=base.width;ratioW()};
+$('#rw').oninput=ratioW;
+$('#rh').oninput=()=>{const v=$('#ratio').value;if(v==='m')return;const[a,b]=v==='o'?[base.width,base.height]:v.split(':').map(Number);$('#rw').value=Math.round($('#rh').value*a/b)};
+$('#doResize').onclick=()=>{const W=Math.round(+$('#rw').value),H=Math.round(+$('#rh').value);if(!(W>0&&H>0)||W*H>6e7)return msg('크기를 확인하세요');
+ snap();const m=$('#rmode').value,c=mk(W,H),x=c.getContext('2d');x.fillStyle=$('#bg').value;x.fillRect(0,0,W,H);let s,sy,ox=0,oy=0;
+ if(m==='stretch'){s=W/base.width;sy=H/base.height;x.drawImage(base,0,0,W,H)}else{s=(m==='cover'?Math.max:Math.min)(W/base.width,H/base.height);sy=s;const dw=base.width*s,dh=base.height*s;ox=(W-dw)/2;oy=(H-dh)/2;x.drawImage(base,ox,oy,dw,dh)}
+ texts.forEach(t=>{t.x=t.x*s+ox;t.y=t.y*sy+oy;['size','sw','shb','shx','shy'].forEach(k=>t[k]*=s)});setBase(c);ui();msg('리사이즈 완료')};
+/* ---------- 크롭 ---------- */
+$('#cropAll').onclick=()=>{crop={x:0,y:0,w:base.width,h:base.height};render()};
+$('#cropNo').onclick=()=>{crop=null;render()};
+$('#doCrop').onclick=()=>{if(!crop||crop.w<5||crop.h<5)return msg('자를 영역을 먼저 드래그하세요');snap();const r={x:Math.round(crop.x),y:Math.round(crop.y),w:Math.round(crop.w),h:Math.round(crop.h)},c=mk(r.w,r.h);c.getContext('2d').drawImage(base,-r.x,-r.y);texts.forEach(t=>{t.x-=r.x;t.y-=r.y});setBase(c);msg('크롭 완료')};
+/* ---------- 글자 ---------- */
+function lst(){const s=$('#lyr');s.innerHTML='';texts.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+t.t.replace(/\n/g,' ').slice(0,16);s.appendChild(o)});if(sel>=0)s.value=sel}
+function ui(){const L=texts[sel];$$('[data-k]').forEach(e=>{e.disabled=!L;if(!L)return;const v=L[e.dataset.k];if(e.type==='checkbox')e.checked=v;else e.value=v})}
+$$('[data-k]').forEach(e=>e.addEventListener('input',()=>{const L=texts[sel];if(!L)return;const k=e.dataset.k;L[k]=e.type==='checkbox'?e.checked:(e.type==='number'||e.type==='range')?+e.value:e.value;if(k==='font')ld(L);if(k==='t')lst();render()}));
+const ld=L=>document.fonts.load(fnt(L),L.t).then(render).catch(()=>{});
+$('#lyr').onchange=e=>{sel=+e.target.value;ui();render()};
+$('#tAdd').onclick=()=>{const sz=Math.max(40,Math.round(base.width/10));texts.push({t:'텍스트',x:base.width/2,y:base.height/2,size:sz,font:$('#font').value,color:'#ffffff',color2:'#ff5fa2',grad:false,bold:true,italic:false,align:'center',sw:Math.round(sz/14),sc:'#000000',sh:false,shc:'#000000',shb:8,shx:4,shy:4,rot:0,curve:0});sel=texts.length-1;lst();ui();ld(texts[sel]);render()};
+$('#tDup').onclick=()=>{const L=texts[sel];if(!L)return;const n={...L,x:L.x+L.size*.4,y:L.y+L.size*.4};texts.push(n);sel=texts.length-1;lst();ui();render()};
+$('#tDel').onclick=()=>{if(!texts[sel])return;texts.splice(sel,1);sel=texts.length-1;lst();ui();render()};
+$('#gfAdd').onclick=()=>{const n=$('#gf').value.trim();if(!n)return;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(n).replace(/%20/g,'+')+'&display=swap';document.head.appendChild(l);const o=document.createElement('option');o.value="'"+n+"'";o.textContent=n+' (추가됨)';$('#font').appendChild(o);$('#font').value=o.value;const L=texts[sel];if(L){L.font=o.value;ld(L);render()}msg('폰트 이름이 틀리면 기본 폰트로 보입니다')};
+$('#aln').onclick=e=>{const b=e.target.closest('button'),L=texts[sel];if(!b||!L)return;const m=metrics(L),W=base.width,H=base.height,a=b.dataset.a;
+ if(a==='l')L.x=m.w/2+W*.04;if(a==='c')L.x=W/2;if(a==='r')L.x=W-m.w/2-W*.04;if(a==='t')L.y=m.h/2+H*.04;if(a==='m')L.y=H/2;if(a==='b')L.y=H-m.h/2-H*.04;render()};
+/* ---------- 포인터 ---------- */
+const pt=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;return{x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k}};
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+function hit(L,p){const r=L.rot*Math.PI/180,dx=p.x-L.x,dy=p.y-L.y,x=dx*Math.cos(r)+dy*Math.sin(r),y=-dx*Math.sin(r)+dy*Math.cos(r),m=metrics(L);return Math.abs(x)<=m.w/2+14&&Math.abs(y)<=m.h/2+14}
+cv.onpointerdown=e=>{const p=pt(e);
+ if(mode==='crop'){cv.setPointerCapture(e.pointerId);const q={x:cl(p.x,0,base.width),y:cl(p.y,0,base.height)};drag={s:q};crop={x:q.x,y:q.y,w:0,h:0}}
+ else if(mode==='text'){let h=-1;for(let i=texts.length-1;i>=0;i--)if(hit(texts[i],p)){h=i;break}sel=h;lst();ui();if(h>=0){cv.setPointerCapture(e.pointerId);drag={dx:texts[h].x-p.x,dy:texts[h].y-p.y}}}
+ render()};
+cv.onpointermove=e=>{if(!drag)return;const p=pt(e);
+ if(mode==='crop'){const q={x:cl(p.x,0,base.width),y:cl(p.y,0,base.height)};crop={x:Math.min(drag.s.x,q.x),y:Math.min(drag.s.y,q.y),w:Math.abs(q.x-drag.s.x),h:Math.abs(q.y-drag.s.y)}}
+ else if(texts[sel]){texts[sel].x=p.x+drag.dx;texts[sel].y=p.y+drag.dy}render()};
+cv.onpointerup=cv.onpointercancel=()=>{drag=null};
+/* ---------- 저장 ---------- */
+async function out(){await Promise.all(texts.map(t=>document.fonts.load(fnt(t),t.t).catch(()=>{})));const c=mk(base.width,base.height),x=c.getContext('2d');if($('#fmt').value==='jpg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(base,0,0);texts.forEach(t=>drawL(x,t));return c}
+$('#save').onclick=async()=>{if(!loaded&&!texts.length)return msg('먼저 사진을 불러오세요');const c=await out(),f=$('#fmt').value,type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[f];
+ const b=await new Promise(r=>c.toBlob(r,type,.92));let dl=null;try{dl=window.claude&&await claude.use('downloads')}catch(_){}
+ if(dl){try{await dl.save({filename:'edited.'+f,data:new Uint8Array(await b.arrayBuffer())});msg('저장했습니다')}catch(err){msg(err&&err.code==='declined'?'저장이 취소되었습니다':'저장 실패: 아래 "이미지 보기"를 이용하세요')}}
+ else{const file=new File([b],'edited.'+f,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(_){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='edited.'+f;a.click();msg('저장했습니다')}}};
+$('#view').onclick=async()=>{const c=await out();$('#ovi').src=c.toDataURL('image/png');$('#ov').classList.add('on')};
+$('#ovx').onclick=()=>$('#ov').classList.remove('on');
+/* ---------- 시작 ---------- */
+{const x=base.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1080,1080)}
+$('#rw').value=1080;$('#rh').value=1080;ui();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+</script></body></html>
