@@ -39,8 +39,9 @@ p.h{margin:8px 0 0;color:var(--mut);font-size:13px}
 #toast.on{opacity:1}
 #ov{position:fixed;inset:0;background:#000d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:8;padding:14px;color:#fff}
 #ov.on{display:flex}#ov img{max-width:100%;max-height:78vh;object-fit:contain}
-</style></head><body>
-<header><b>이미지 편집기</b><span id="info"></span><button id="undo">되돌리기</button></header>
+</style>
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(_){}</script></head><body>
+<header><b>이미지 편집기</b><span id="info"></span><select id="theme" aria-label="화면 테마" style="padding:5px 8px;font-size:14px"><option value="">시스템</option><option value="light">밝게</option><option value="dark">어둡게</option></select><button id="undo">되돌리기</button></header>
 <main>
 <div id="stage"><canvas id="cv"></canvas></div>
 <section id="side">
@@ -255,6 +256,9 @@ $('#save').onclick=async()=>{if(!loaded&&!texts.length)return msg('먼저 사진
  else{const file=new File([b],'edited.'+f,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(_){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='edited.'+f;a.click();msg('저장했습니다')}}};
 $('#view').onclick=async()=>{const c=await out();$('#ovi').src=c.toDataURL('image/png');$('#ov').classList.add('on')};
 $('#ovx').onclick=()=>$('#ov').classList.remove('on');
+/* ---------- 테마 (시스템/밝게/어둡게) ---------- */
+{const el=$('#theme'),root=document.documentElement;el.value=root.dataset.theme||'';
+ el.onchange=()=>{if(el.value)root.dataset.theme=el.value;else delete root.dataset.theme;try{el.value?localStorage.setItem('theme',el.value):localStorage.removeItem('theme')}catch(_){}}}
 /* ---------- 시작 ---------- */
 {const x=base.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1080,1080)}
 $('#rw').value=1080;$('#rh').value=1080;rall();ui();render();
