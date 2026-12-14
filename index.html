@@ -21,7 +21,7 @@ nav{display:flex;gap:4px;margin-bottom:10px}nav button{flex:1;min-width:0;paddin
 nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 button,select,input,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
 button{cursor:pointer}button.pri{background:var(--pri);color:#fff;border-color:var(--pri);width:100%;margin-top:10px;padding:10px}
-input[type=color]{padding:2px;height:36px;width:100%}input[type=range]{padding:0;width:100%}input[type=checkbox]{width:18px;height:18px}
+input[type=color]{padding:2px;height:36px;width:100%}input[type=range]{padding:0;width:100%;height:32px;accent-color:var(--pri)}label output{float:right;color:var(--fg);font-variant-numeric:tabular-nums}input[type=checkbox]{width:18px;height:18px}
 .pn{display:none}.pn.on{display:block}
 .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.g label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
 .g label.c{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--fg)}.g .w{grid-column:1/-1}
@@ -84,10 +84,10 @@ p.h{margin:8px 0 0;color:var(--mut);font-size:13px}
 <label>글자색<input data-k="color" type="color"></label><label class="c"><input data-k="grad" type="checkbox">그라데이션</label>
 <label>그라데이션 끝색<input data-k="color2" type="color"></label><span></span>
 <label class="c"><input data-k="bold" type="checkbox">볼드</label><label class="c"><input data-k="italic" type="checkbox">기울임체</label>
-<label>테두리 색<input data-k="sc" type="color"></label><label>테두리 두께<input data-k="sw" type="number" min="0"></label>
+<label>테두리 색<input data-k="sc" type="color"></label><label>테두리 두께<input data-k="sw" type="range" min="0" max="40" step="0.5"></label>
 <label class="c w"><input data-k="sh" type="checkbox">그림자</label>
-<label>그림자 색<input data-k="shc" type="color"></label><label>흐림<input data-k="shb" type="number" min="0"></label>
-<label>그림자 X<input data-k="shx" type="number"></label><label>그림자 Y<input data-k="shy" type="number"></label>
+<label>그림자 색<input data-k="shc" type="color"></label><label>그림자 흐림<input data-k="shb" type="range" min="0" max="60" step="1"></label>
+<label>그림자 X<input data-k="shx" type="range" min="-40" max="40" step="1"></label><label>그림자 Y<input data-k="shy" type="range" min="-40" max="40" step="1"></label>
 <label class="w">곡선 (왼쪽 ∪ ~ 가운데 0 ~ ∩ 오른쪽)<input data-k="curve" type="range" min="-100" max="100"></label>
 <label class="w">기울기(회전)<input data-k="rot" type="range" min="-180" max="180"></label></div>
 <div class="chips" id="aln"><button data-a="l">◀ 왼쪽</button><button data-a="c">↔ 가로중앙</button><button data-a="r">오른쪽 ▶</button><button data-a="t">▲ 위</button><button data-a="m">↕ 세로중앙</button><button data-a="b">▼ 아래</button></div>
@@ -173,8 +173,9 @@ $('#cropNo').onclick=()=>{crop=null;render()};
 $('#doCrop').onclick=()=>{if(!crop||crop.w<5||crop.h<5)return msg('자를 영역을 먼저 드래그하세요');snap();const r={x:Math.round(crop.x),y:Math.round(crop.y),w:Math.round(crop.w),h:Math.round(crop.h)},c=mk(r.w,r.h);c.getContext('2d').drawImage(base,-r.x,-r.y);texts.forEach(t=>{t.x-=r.x;t.y-=r.y});setBase(c);msg('크롭 완료')};
 /* ---------- 글자 ---------- */
 function lst(){const s=$('#lyr');s.innerHTML='';texts.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+t.t.replace(/\n/g,' ').slice(0,16);s.appendChild(o)});if(sel>=0)s.value=sel}
-function ui(){const L=texts[sel];$$('[data-k]').forEach(e=>{e.disabled=!L;if(!L)return;const v=L[e.dataset.k];if(e.type==='checkbox')e.checked=v;else e.value=v})}
-$$('[data-k]').forEach(e=>e.addEventListener('input',()=>{const L=texts[sel];if(!L)return;const k=e.dataset.k;L[k]=e.type==='checkbox'?e.checked:(e.type==='number'||e.type==='range')?+e.value:e.value;if(k==='font')ld(L);if(k==='t')lst();render()}));
+function ro(e){let o=e.parentNode.querySelector('output');if(!o){o=document.createElement('output');e.parentNode.insertBefore(o,e)}o.textContent=Math.round(e.value*10)/10}
+function ui(){const L=texts[sel];$$('[data-k]').forEach(e=>{e.disabled=!L;if(!L)return;const v=L[e.dataset.k];if(e.type==='checkbox')e.checked=v;else{if(e.type==='range'){e.max=Math.max(e.max,Math.ceil(v));e.min=Math.min(e.min,Math.floor(v))}e.value=v}if(e.type==='range')ro(e)})}
+$$('[data-k]').forEach(e=>e.addEventListener('input',()=>{const L=texts[sel];if(!L)return;const k=e.dataset.k;L[k]=e.type==='checkbox'?e.checked:(e.type==='number'||e.type==='range')?+e.value:e.value;if(e.type==='range')ro(e);if(k==='font')ld(L);if(k==='t')lst();render()}));
 const ld=L=>document.fonts.load(fnt(L),L.t).then(render).catch(()=>{});
 $('#lyr').onchange=e=>{sel=+e.target.value;ui();render()};
 $('#tAdd').onclick=()=>{const sz=Math.max(40,Math.round(base.width/10));texts.push({t:'텍스트',x:base.width/2,y:base.height/2,size:sz,font:$('#font').value,color:'#ffffff',color2:'#ff5fa2',grad:false,bold:true,italic:false,align:'center',sw:Math.round(sz/14),sc:'#000000',sh:false,shc:'#000000',shb:8,shx:4,shy:4,rot:0,curve:0});sel=texts.length-1;lst();ui();ld(texts[sel]);render()};
